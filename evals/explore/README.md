@@ -16,10 +16,11 @@ This is a simple check, not a judge. A correct answer in unexpected words is mar
 |---|---|
 | First full run | 7 of 10 |
 | After asking Explore to name the function or class responsible | 10 of 10 |
+| Latest run, after adding time limits and retries | 9 of 10 |
 
-In the first run, the three misses read as correct, but didn't use the words we expected. The questions and answers were not changed. The instructions were improved after seeing these same questions, and answers vary between runs, so expect a lower score on new questions.
+The misses, three in the first run and one in the latest, read as correct, but didn't use the words we expected. The questions and answers were not changed. The instructions were improved after seeing these same questions, and answers vary between runs, so expect a lower score on new questions.
 
-Neither run had to correct or remove a reference.
+No run had to remove a reference.
 
 ## Run it
 
