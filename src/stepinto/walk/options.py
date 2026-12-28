@@ -22,7 +22,8 @@ def choose_options(
     possible_names = _names_of_unknown_calls(calls)
     nearby_files = {answer.path, function.path}
 
-    candidates = finder.functions()
+    # Functions inside other functions are out of reach, so they'd be easy to rule out.
+    candidates = [item for item in finder.functions() if "<locals>" not in item.name]
     random.shuffle(candidates)
     candidates.sort(key=lambda candidate: candidate.path not in nearby_files)
 

@@ -17,7 +17,7 @@ is stepping through a program and has just seen one function call another.
 
 In one or two short sentences, say what the called function does for the caller at
 this point, and why it's needed there. Be friendly and direct, like a patient senior
-developer. Say only what the code shows.
+developer. Say only what the code shows, and respect when the call happens.
 
 Don't mention what the caller does afterwards, because the student guesses that next.
 Don't mention line numbers, praise the student, or use headings, lists or emoji.
@@ -28,7 +28,8 @@ The caller, {caller}:
 
 {caller_code}
 
-It calls {target} on the line `{line}`. The code of {target}:
+It calls {target} on the line `{line}`. This happens {condition}.
+The code of {target}:
 
 {target_code}"""
 
@@ -53,6 +54,7 @@ class Explainer:
             caller=self._reader.name(caller),
             caller_code=self._code(caller),
             line=line.strip(),
+            condition=step.call.condition or "every time the code gets there",
             target=self._reader.name(step.target),
             target_code=self._code(step.target),
         )

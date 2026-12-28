@@ -17,7 +17,8 @@ def start(unknown, ready):
 def first(): ...
 def second(): ...
 def save(): ...
-def near(): ...
+def near():
+    def nested(): ...
 def __getattr__(name): ...
 """
 
@@ -43,8 +44,9 @@ def test_only_one_option_can_be_right(options, seed):
     labels = options(seed)
     assert len(labels) == OPTION_COUNT
     assert "first" in labels
-    # Another branch, a possible target of an unknown call, and Python's own hooks.
-    assert not {"start", "second", "save", "__getattr__"} & set(labels)
+    # Another branch, a possible target of an unknown call, Python's own hooks and
+    # functions that can't be reached from here.
+    assert not {"start", "second", "save", "__getattr__", "nested"} & set(labels)
 
 
 def test_nearby_functions_come_first(options):

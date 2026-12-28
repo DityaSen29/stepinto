@@ -38,7 +38,12 @@ class StartingPoints:
     def suggest(self, mentioned: Collection[tuple[str, int]] = ()) -> list[Location]:
         """Offer functions from the last answer, then the longest paths."""
         walkable = [function for function in self._targets if self.has_steps(function)]
-        from_answer = [item for item in walkable if self._contains(item, mentioned)]
+        from_answer = [
+            function
+            for place in mentioned
+            for function in walkable
+            if self._contains(function, place)
+        ]
         entries = sorted(filter(self._is_entry, walkable), key=self._reach)
         varied = {entry.path: entry for entry in entries}  # The longest in each file.
         longest_first = sorted(varied.values(), key=self._reach, reverse=True)
@@ -67,10 +72,8 @@ class StartingPoints:
                     waiting.append(target)
         return len(found)
 
-    def _contains(self, function: Location, lines: Collection[tuple[str, int]]) -> bool:
+    def _contains(self, function: Location, place: tuple[str, int]) -> bool:
+        path, line = place
         end = self._finder.outline(function).end_line
-        path = function.path.as_posix()
-        return any(
-            path.endswith(f"/{name}") and function.line <= line <= end
-            for name, line in lines
-        )
+        is_same_file = function.path.as_posix().endswith(f"/{path}")
+        return is_same_file and function.line <= line <= end

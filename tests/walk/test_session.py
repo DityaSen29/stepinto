@@ -113,6 +113,13 @@ def test_explains_with_one_request_for_each_guess(play):
     assert "return strip(text)" in question.text
 
 
+def test_tells_the_model_when_the_call_happens(play):
+    play("skip", "over", "skip", "quit")
+    [first], [second] = (request[0] for request in play.model.requests)
+    assert "This happens every time" in first.text
+    assert "This happens if `loud`." in second.text
+
+
 def test_walk_continues_when_explanations_fail(play):
     error = ModelError("Gemini is offline.")
     shown = play("1", "over", "1", "over", "1", "over", replies=[error])

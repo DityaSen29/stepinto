@@ -52,6 +52,8 @@ def test_suggests_the_longest_path_in_each_file(points):
 
 def test_functions_from_the_last_answer_come_first(points):
     assert names(points.suggest([("app.py", 13)]))[0] == "app.short"
+    in_order = points.suggest([("app.py", 13), ("app.py", 5)])
+    assert names(in_order)[:2] == ["app.short", "app.main"]
     assert names(points.suggest([("other.py", 13)]))[0] == "app.main"
 
 
