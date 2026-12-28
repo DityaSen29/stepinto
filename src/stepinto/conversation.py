@@ -1,47 +1,61 @@
-"""Keep the messages in a chat and ask the model to continue it."""
+"""Remember a chat, and make sure its answers point to real code."""
 
-from collections.abc import Iterator
+from collections.abc import Callable
 
-from stepinto.background import NoResponseError, read_in_background
-from stepinto.models.base import ChatModel, Message, ModelError, Role
+from stepinto.agent_loop import AgentLoop
+from stepinto.mode import Mode
+from stepinto.models.base import ChatModel, Message, ModelError, Role, Step
+from stepinto.references import CheckedAnswer, ReferenceChecker
+from stepinto.run_log import RunLog
 
-TIME_LIMIT_SECONDS = 60
-
-INSTRUCTIONS = """\
-You are StepInto, a command-line tool that helps students understand code.
-Be short, friendly and direct, like a patient senior developer.
-Explain ideas instead of writing the user's code for them. Tiny examples are fine.
-Answer general programming questions directly.
-You can't open the user's repo or files yet. Only when a question is about their own
-code, say so and ask them to paste it. Never guess what their code contains.
-Write for a terminal: short paragraphs, no headings, no tables and no emoji."""
+CORRECTION = """\
+These references don't exist: {missing}.
+Write the answer again with correct references. Don't mention this correction."""
 
 
 class Conversation:
     """The model remembers nothing, so every request sends all the messages."""
 
-    def __init__(self, model: ChatModel) -> None:
+    def __init__(
+        self, model: ChatModel, mode: Mode, references: ReferenceChecker, log: RunLog
+    ) -> None:
         self.model = model
+        self._mode = mode
+        self._references = references
+        self._log = log
         self._messages: list[Message] = []
 
     @property
     def messages(self) -> tuple[Message, ...]:
         return tuple(self._messages)
 
-    def ask(self, question: str) -> Iterator[str]:
-        """Yield the reply in pieces, and remember it only if it finishes."""
+    def ask(self, question: str, show_progress: Callable[[str], None]) -> str:
+        """Return an answer whose references are real, or raise ModelError."""
+        self._log.record("question", text=question)
         asked = [*self._messages, Message(Role.USER, question)]
-        stream = self.model.stream_reply(asked, INSTRUCTIONS)
-        pieces = []
+        loop = AgentLoop(self.model, self._mode, self._log, show_progress)
         try:
-            for piece in read_in_background(stream, TIME_LIMIT_SECONDS):
-                pieces.append(piece)
-                yield piece
-        except NoResponseError as error:
-            raise ModelError(
-                "The model took too long to answer. Try again, or switch with /model."
-            ) from error
-        reply = "".join(pieces)
-        if not reply.strip():
-            raise ModelError("The model sent an empty answer. Try asking again.")
-        self._messages = [*asked, Message(Role.MODEL, reply)]
+            answer = self._answer(asked, loop)
+        except ModelError as error:
+            # Only the cause's type, because its text could contain private details.
+            cause = type(error.__cause__).__name__
+            self._log.record("error", text=str(error), cause=cause)
+            raise
+        self._log.record("answer", text=answer.text, removed=answer.missing)
+        # Tool results are left out. They're long, and can be looked up again.
+        self._messages = [*asked, Message(Role.MODEL, answer.text)]
+        return answer.text
+
+    def _answer(self, asked: list[Message], loop: AgentLoop) -> CheckedAnswer:
+        """Get an answer, giving the model one chance to fix its references."""
+        steps: list[Step] = list(asked)
+        checked = self._references.check(loop.run(steps))
+        if not checked.missing:
+            return checked
+        self._log.record("correction", missing=checked.missing)
+        request = CORRECTION.format(missing=", ".join(checked.missing))
+        steps.append(Message(Role.USER, request))
+        try:
+            return self._references.check(loop.run(steps))
+        except ModelError:
+            return checked  # The first answer is still useful without them.

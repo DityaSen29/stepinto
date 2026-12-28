@@ -1,10 +1,16 @@
 import io
 
 import pytest
+from fakes import says
 from rich.console import Console
 
 from stepinto.app import App
+from stepinto.conversation import Conversation
+from stepinto.explore import explore_mode
 from stepinto.models.base import ModelError
+from stepinto.references import ReferenceChecker
+from stepinto.repo.files import RepoFiles
+from stepinto.run_log import RunLog, new_log_path
 from stepinto.settings import Settings
 from stepinto.terminal.screen import Screen
 
@@ -24,23 +30,30 @@ class EchoModel:
     def __init__(self, name):
         self.name = name
 
-    def stream_reply(self, messages, instructions):
-        question = messages[-1].text
+    def reply(self, steps, instructions, tools):
+        question = steps[-1].text
         if question == "fail":
             raise ModelError("Gemini is busy.")
-        yield f"{self.name} heard {question} after {len(messages) - 1} messages"
+        return says(f"{self.name} heard {question} after {len(steps) - 1} messages")
 
 
 @pytest.fixture
-def chat():
+def chat(tmp_path):
     """Run a session with the given lines and return what was shown."""
+    files = RepoFiles(tmp_path)
 
     def run(*lines, settings=None):
         console = Console(file=io.StringIO(), width=200, color_system=None)
         app = App(
             screen=Screen(console, plain=True),
             keyboard=FakeKeyboard(lines),
-            settings=settings or Settings(has_seen_privacy_notice=True),
+            settings=settings or Settings(has_seen_repo_privacy_notice=True),
+            conversation=Conversation(
+                EchoModel("first"),
+                explore_mode(files),
+                ReferenceChecker(files),
+                RunLog(new_log_path()),
+            ),
             connect=EchoModel,
             model_name="first",
         )
@@ -77,14 +90,15 @@ def test_chat_continues_after_an_error(chat):
 
 
 def test_ctrl_c_during_an_answer_returns_to_the_prompt(chat, monkeypatch):
-    replies = iter([KeyboardInterrupt(), None])
+    ask = Conversation.ask
+    interruptions = iter([KeyboardInterrupt()])
 
-    def interrupted_once(self, pieces):
-        if error := next(replies):
+    def interrupted_once(self, question, show_progress):
+        if error := next(interruptions, None):
             raise error
-        self.message("".join(pieces))
+        return ask(self, question, show_progress)
 
-    monkeypatch.setattr(Screen, "reply", interrupted_once)
+    monkeypatch.setattr(Conversation, "ask", interrupted_once)
     shown = chat("one", "two")
     assert "Stopped." in shown
     assert "heard two after 0 messages" in shown

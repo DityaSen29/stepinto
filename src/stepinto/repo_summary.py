@@ -1,11 +1,10 @@
 """Describe the open folder in a few words."""
 
-import os
 from collections import Counter
-from collections.abc import Iterator
 from dataclasses import dataclass
-from itertools import islice
-from pathlib import Path
+from pathlib import PurePosixPath
+
+from stepinto.repo.files import MAX_FILES, RepoFiles
 
 LANGUAGES = {
     ".c": "C",
@@ -24,10 +23,6 @@ LANGUAGES = {
     ".ts": "TypeScript",
     ".tsx": "TypeScript",
 }
-SKIPPED_FOLDERS = frozenset({"__pycache__", "node_modules", "venv"})
-
-# Keeps startup fast when someone opens a huge folder, such as their home folder.
-MAX_FILES = 5_000
 
 
 @dataclass(frozen=True)
@@ -44,23 +39,12 @@ class RepoSummary:
         return " · ".join(part for part in (self.name, self.language, count) if part)
 
 
-def summarize(folder: Path) -> RepoSummary:
-    folder = folder.resolve()
-    names = list(islice(_file_names(folder), MAX_FILES))
+def summarize(files: RepoFiles) -> RepoSummary:
+    paths = files.paths()
     languages = Counter(
         LANGUAGES[suffix]
-        for name in names
-        if (suffix := Path(name).suffix.lower()) in LANGUAGES
+        for path in paths
+        if (suffix := PurePosixPath(path).suffix.lower()) in LANGUAGES
     )
     [(language, _)] = languages.most_common(1) or [(None, 0)]
-    return RepoSummary(folder.name or str(folder), language, len(names))
-
-
-def _file_names(folder: Path) -> Iterator[str]:
-    for _, subfolders, names in os.walk(folder):
-        subfolders[:] = [
-            name
-            for name in subfolders
-            if not name.startswith(".") and name not in SKIPPED_FOLDERS
-        ]
-        yield from names
+    return RepoSummary(files.root.name or str(files.root), language, len(paths))

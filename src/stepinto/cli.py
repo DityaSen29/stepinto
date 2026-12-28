@@ -7,8 +7,13 @@ from pathlib import Path
 
 from stepinto import __version__
 from stepinto.app import App
+from stepinto.conversation import Conversation
+from stepinto.explore import explore_mode
 from stepinto.models.gemini import DEFAULT_MODEL, MODELS, GeminiModel
+from stepinto.references import ReferenceChecker
+from stepinto.repo.files import RepoFiles
 from stepinto.repo_summary import summarize
+from stepinto.run_log import RunLog, new_log_path
 from stepinto.settings import Settings, create_key_file, find_api_key
 from stepinto.terminal.keyboard import choose_keyboard
 from stepinto.terminal.screen import Screen
@@ -26,14 +31,22 @@ def main(arguments: list[str] | None = None) -> int:
     if api_key is None:
         _explain_missing_key(screen)
         return 1
+    model_name = settings.model if settings.model in MODELS else DEFAULT_MODEL
+    files = RepoFiles(options.folder)
     app = App(
         screen=screen,
         keyboard=choose_keyboard(screen),
         settings=settings,
+        conversation=Conversation(
+            GeminiModel(api_key, model_name),
+            explore_mode(files),
+            ReferenceChecker(files),
+            RunLog(new_log_path()),
+        ),
         connect=lambda name: GeminiModel(api_key, name),
-        model_name=settings.model if settings.model in MODELS else DEFAULT_MODEL,
+        model_name=model_name,
     )
-    app.run(str(summarize(options.folder)))
+    app.run(str(summarize(files)))
     return 0
 
 

@@ -50,7 +50,7 @@ def test_plain_output_is_only_simple_characters():
     screen.welcome("app · Python", "gemini")
     screen.success("Saved")
     screen.error("Broken")
-    screen.reply(["**Hi**"])
+    screen.reply("**Hi**")
     assert output(screen).isascii()
     assert "\x1b" not in output(screen)
 
@@ -69,11 +69,25 @@ def test_basic_theme_is_used_when_the_terminal_needs_it():
 @pytest.mark.parametrize("theme", THEMES)
 def test_every_theme_can_show_a_reply(theme):
     screen = make_screen(theme=theme)
-    screen.reply(["Use `x`:\n\n```python\nx = 1\n```\n\n- [a](http://b)"])
+    screen.reply("Use `x`:\n\n```python\nx = 1\n```\n\n- [a](http://b)")
     assert "x" in output(screen)
 
 
 def test_reply_cannot_send_terminal_commands():
     screen = make_screen(colors=None, plain=True)
-    screen.reply(["\x1b]0;hacked\x07 hello"])
+    screen.reply("\x1b]0;hacked\x07 hello")
     assert "\x1b" not in output(screen)
+
+
+def test_plain_output_lists_each_activity():
+    screen = make_screen(plain=True)
+    with screen.working() as show_progress:
+        show_progress("Reading\x1b notes.py")
+    assert output(screen).strip() == "Reading notes.py"
+
+
+def test_status_line_updates_in_a_terminal():
+    screen = make_screen()
+    with screen.working() as show_progress:
+        show_progress("Reading notes.py")
+    assert "Reading notes.py  (Ctrl-C to stop)" in output(screen)

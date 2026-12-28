@@ -19,6 +19,7 @@ dist/
 .ruff_cache/
 .coverage
 evals/repos/
+evals/explore/results/
 
 # Local settings
 .claude/settings.local.json

@@ -40,7 +40,7 @@ def test_creating_key_file_keeps_an_existing_one():
 
 
 def test_settings_survive_a_restart():
-    Settings(model="m", theme="light", has_seen_privacy_notice=True).save()
+    Settings(model="m", theme="light", has_seen_repo_privacy_notice=True).save()
     assert Settings.load() == Settings("m", "light", True)
 
 

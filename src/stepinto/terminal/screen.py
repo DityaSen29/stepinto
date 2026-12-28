@@ -1,6 +1,7 @@
 """Print everything StepInto shows, in one consistent style."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from itertools import zip_longest
 
 from rich.console import Console
@@ -13,7 +14,7 @@ from rich.text import Text
 from rich.theme import Theme as RichTheme
 
 from stepinto import __version__
-from stepinto.terminal.text import complete_blocks, remove_control_characters
+from stepinto.terminal.text import remove_control_characters, shorten
 from stepinto.terminal.theme import (
     DEFAULT_THEME,
     FANCY_SYMBOLS,
@@ -25,6 +26,7 @@ from stepinto.terminal.theme import (
 LOGO_STEPS = ("██", "████", "██████")
 PANEL_WIDTH = 60
 INDENT = 2
+MAX_STATUS_LENGTH = 50  # Leaves room for the rest of the line.
 
 
 class Screen:
@@ -112,28 +114,30 @@ class Screen:
     def blank_line(self) -> None:
         self.console.print()
 
-    def reply(self, pieces: Iterable[str]) -> None:
-        """Show a reply block by block, with a status line while waiting."""
-        blocks = complete_blocks(pieces)
-        is_first = True
-        while (block := self._wait_for(blocks)) is not None:
-            if not is_first:
-                self.blank_line()
-            is_first = False
-            if self.is_plain:
-                self._print_indented(Text(block))
-            else:
-                markdown = Markdown(
-                    block, code_theme=self.theme.code_style, hyperlinks=False
-                )
-                self._print_indented(markdown)
-
-    def _wait_for(self, blocks: Iterator[str]) -> str | None:
+    @contextmanager
+    def working(self) -> Iterator[Callable[[str], None]]:
+        """Show a status line until the work ends. Yields a way to update it."""
         if self.is_plain or not self.console.is_terminal:
-            return next(blocks, None)
-        status = Text("Thinking  (Ctrl-C to stop)", self.theme.quiet)
-        with self.console.status(status, spinner_style=self.theme.accent):
-            return next(blocks, None)
+            yield lambda activity: self.hint(shorten(activity, MAX_STATUS_LENGTH))
+            return
+
+        def text_for(activity: str) -> Text:
+            short = shorten(activity, MAX_STATUS_LENGTH)
+            return Text(f"{short}  (Ctrl-C to stop)", self.theme.quiet)
+
+        with self.console.status(
+            text_for("Thinking"), spinner_style=self.theme.accent
+        ) as status:
+            yield lambda activity: status.update(text_for(activity))
+
+    def reply(self, answer: str) -> None:
+        answer = remove_control_characters(answer)
+        if self.is_plain:
+            self._print_indented(Text(answer))
+        else:
+            self._print_indented(
+                Markdown(answer, code_theme=self.theme.code_style, hyperlinks=False)
+            )
 
     def _print_indented(self, content: Text | Table | Markdown) -> None:
         self.console.print(Padding(content, (0, INDENT)))

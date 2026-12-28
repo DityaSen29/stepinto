@@ -52,7 +52,7 @@ class Settings:
 
     model: str | None = None
     theme: str | None = None
-    has_seen_privacy_notice: bool = False
+    has_seen_repo_privacy_notice: bool = False
 
     @classmethod
     def load(cls) -> "Settings":

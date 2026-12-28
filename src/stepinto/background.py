@@ -1,65 +1,46 @@
-"""Read a slow stream without freezing the terminal."""
+"""Wait for something slow without freezing the terminal."""
 
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable
 from queue import Empty, Queue
-from threading import Event, Thread
+from threading import Thread
+from typing import TypeVar
 
 # Short waits let Ctrl-C through. On Windows, one long wait would block it.
 CHECK_EVERY_SECONDS = 0.1
 
+Result = TypeVar("Result")
+
 
 class NoResponseError(Exception):
-    """Nothing arrived within the time limit."""
+    """Nothing came back within the time limit."""
 
 
-class _Finished:
-    """Marks the end of a stream, with the error that ended it, if any."""
+def call_in_background(
+    function: Callable[[], Result], time_limit_seconds: float
+) -> Result:
+    """Return the function's result, or give up when time runs out."""
+    outcome: Queue[tuple[Result | None, Exception | None]] = Queue()
 
-    def __init__(self, error: Exception | None = None) -> None:
-        self.error = error
-
-
-def read_in_background(
-    stream: Iterable[str], time_limit_seconds: float
-) -> Iterator[str]:
-    """Yield from a stream, giving up if the gap between pieces is too long."""
-    received: Queue[str | _Finished] = Queue()
-    cancelled = Event()
-
-    def read() -> None:
+    def call() -> None:
         try:
-            for piece in stream:
-                if cancelled.is_set():
-                    return
-                received.put(piece)
+            outcome.put((function(), None))
         except Exception as error:
-            received.put(_Finished(error))
-        else:
-            received.put(_Finished())
+            outcome.put((None, error))
 
     # A daemon thread can't keep StepInto open after the user quits.
-    Thread(target=read, daemon=True).start()
-    try:
-        while True:
-            item = _wait_for_next(received, time_limit_seconds)
-            if isinstance(item, str):
-                yield item
-            elif item.error:
-                raise item.error
-            else:
-                return
-    finally:
-        cancelled.set()
+    Thread(target=call, daemon=True).start()
+    result, error = _wait_for(outcome, time_limit_seconds)
+    if error:
+        raise error
+    return result  # type: ignore[return-value]
 
 
-def _wait_for_next(
-    received: "Queue[str | _Finished]", time_limit_seconds: float
-) -> str | _Finished:
+def _wait_for(outcome: Queue, time_limit_seconds: float) -> tuple:
     deadline = time.monotonic() + time_limit_seconds
     while time.monotonic() < deadline:
         try:
-            return received.get(timeout=CHECK_EVERY_SECONDS)
+            return outcome.get(timeout=CHECK_EVERY_SECONDS)
         except Empty:
             continue
     raise NoResponseError

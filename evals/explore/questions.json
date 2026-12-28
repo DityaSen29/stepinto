@@ -1,0 +1,75 @@
+{
+  "about": "Written by hand from the code before Explore was built. Don't edit them to make a check pass. A right answer uses a word from every 'mentions' group and points inside one of the 'places'.",
+  "questions": [
+    {
+      "repo": "python-dotenv",
+      "question": "If a variable is already set in my environment, does load_dotenv replace it with the value from the .env file?",
+      "answer": "Not by default. load_dotenv has override=False, so variables that are already set are left alone. Pass override=True to replace them.",
+      "mentions": [["override"], ["false", "not by default", "by default, no", "by default, it does not", "by default, it doesn't"]],
+      "places": [["src/dotenv/main.py", 100, 113], ["src/dotenv/main.py", 434, 482]]
+    },
+    {
+      "repo": "python-dotenv",
+      "question": "How does it find the .env file when I don't give a path?",
+      "answer": "find_dotenv starts in the folder of the file that called it and walks up through the parent folders until it finds one.",
+      "mentions": [["find_dotenv"], ["parent", "higher", "upward", "up the", "up through", "root"]],
+      "places": [["src/dotenv/main.py", 361, 376], ["src/dotenv/main.py", 379, 431]]
+    },
+    {
+      "repo": "python-dotenv",
+      "question": "Is there a way to switch off .env loading without changing any code?",
+      "answer": "Yes. Set the PYTHON_DOTENV_DISABLED environment variable to a value such as 1 or true.",
+      "mentions": [["PYTHON_DOTENV_DISABLED"], ["true", "1", "yes"]],
+      "places": [["src/dotenv/main.py", 21, 28], ["src/dotenv/main.py", 462, 469]]
+    },
+    {
+      "repo": "python-dotenv",
+      "question": "What happens when a line in the .env file can't be parsed?",
+      "answer": "The parser marks that line as an error and continues. A warning with the line number is logged, and the line is skipped.",
+      "mentions": [["warn"], ["skip", "ignore", "continue", "error=True", "without crashing", "omit"]],
+      "places": [["src/dotenv/main.py", 31, 38], ["src/dotenv/main.py", 94, 98], ["src/dotenv/parser.py", 152, 193]]
+    },
+    {
+      "repo": "python-dotenv",
+      "question": "Where does it save the variables to a database?",
+      "answer": "It doesn't. Nothing in this repo uses a database.",
+      "mentions": [["doesn't", "does not", "no database", "not save", "nothing", "couldn't find", "could not find", "no code"]],
+      "places": []
+    },
+    {
+      "repo": "click",
+      "question": "What exit code does a program get when the user makes a usage mistake, such as leaving out a required argument?",
+      "answer": "2. UsageError sets exit_code to 2, while other Click exceptions use 1.",
+      "mentions": [["UsageError"], ["2"]],
+      "places": [["src/click/exceptions.py", 68, 85]]
+    },
+    {
+      "repo": "click",
+      "question": "How does it choose a command's name when I only decorate a function?",
+      "answer": "It takes the function's name, makes it lowercase, turns underscores into dashes, and removes endings such as _command and _cmd.",
+      "mentions": [["dash", "hyphen", "kebab"], ["_command", "_cmd", "suffix"]],
+      "places": [["src/click/decorators.py", 168, 257]]
+    },
+    {
+      "repo": "click",
+      "question": "In what order does it look for an option's value: environment variable, default, command line, default map?",
+      "answer": "Command line, then environment variable, then default map, then the default. Parameter.consume_value does this.",
+      "mentions": [["consume_value"], ["default_map", "default map"], ["environment"]],
+      "places": [["src/click/core.py", 2518, 2564]]
+    },
+    {
+      "repo": "click",
+      "question": "How does it decide whether to remove colours from printed text?",
+      "answer": "echo calls should_strip_ansi. An explicit color setting wins. Otherwise colours are removed when the output isn't a terminal or a Jupyter kernel.",
+      "mentions": [["should_strip_ansi"], ["terminal", "tty"]],
+      "places": [["src/click/_compat.py", 502, 513], ["src/click/utils.py", 328, 331]]
+    },
+    {
+      "repo": "click",
+      "question": "What happens inside a group when the user types a subcommand that doesn't exist?",
+      "answer": "Group.resolve_command raises NoSuchCommand, which suggests similar names using get_close_matches.",
+      "mentions": [["NoSuchCommand"], ["resolve_command", "suggest", "similar", "close"]],
+      "places": [["src/click/core.py", 2088, 2112], ["src/click/exceptions.py", 268, 301]]
+    }
+  ]
+}

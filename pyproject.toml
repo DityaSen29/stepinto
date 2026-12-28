@@ -23,6 +23,7 @@ dev = ["pytest>=9.0", "pytest-cov>=6.0", "ruff>=0.15"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "--strict-markers -m 'not live'"
 markers = ["live: calls the real Gemini API and needs a key"]
 

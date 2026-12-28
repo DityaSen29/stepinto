@@ -9,20 +9,6 @@ WriteRepo = Callable[[dict[str, str]], Path]
 
 
 @pytest.fixture
-def write_repo(tmp_path: Path) -> WriteRepo:
-    """Create a small repo from a mapping of file names to code."""
-
-    def write(files: dict[str, str]) -> Path:
-        for name, code in files.items():
-            path = tmp_path / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(code, encoding="utf-8")
-        return tmp_path
-
-    return write
-
-
-@pytest.fixture
 def calls_from(write_repo: WriteRepo) -> Callable[..., list[Call]]:
     """Return the calls made by the function named `start`."""
 

@@ -13,8 +13,9 @@ from stepinto.terminal.screen import Screen
 from stepinto.terminal.theme import THEMES
 
 PRIVACY_NOTICE = (
-    "Your messages go to Google's Gemini. On the free tier, Google may use them "
-    "to improve its products, so don't paste private code or passwords."
+    "Your questions, and the parts of this repo needed to answer them, go to "
+    "Google's Gemini. On the free tier, Google may use them to improve its "
+    "products, so open public repos only."
 )
 
 
@@ -33,6 +34,7 @@ class App:
         screen: Screen,
         keyboard: Keyboard,
         settings: Settings,
+        conversation: Conversation,
         connect: Callable[[str], ChatModel],
         model_name: str,
     ) -> None:
@@ -41,7 +43,7 @@ class App:
         self._settings = settings
         self._connect = connect
         self._model_name = model_name
-        self._conversation = Conversation(connect(model_name))
+        self._conversation = conversation
         self._is_running = False
         self._commands = {
             "/help": Command(self._show_help, "/help", "Show this list"),
@@ -57,8 +59,7 @@ class App:
     def run(self, repo: str) -> None:
         """Welcome the user, then answer until they leave."""
         self._screen.welcome(repo, self._model_name)
-        self._screen.message("Ask a coding question, or type /help.")
-        self._screen.hint("Reading this repo comes in the next version.")
+        self._screen.message("Ask about this repo, or type /help.")
         self._show_privacy_notice_once()
         self._is_running = True
         while self._is_running:
@@ -71,11 +72,11 @@ class App:
         self._screen.hint("See you next time.")
 
     def _show_privacy_notice_once(self) -> None:
-        if self._settings.has_seen_privacy_notice:
+        if self._settings.has_seen_repo_privacy_notice:
             return
         self._screen.blank_line()
         self._screen.message(PRIVACY_NOTICE)
-        self._settings.has_seen_privacy_notice = True
+        self._settings.has_seen_repo_privacy_notice = True
         self._save_settings()
 
     def _handle(self, line: str) -> None:
@@ -87,7 +88,9 @@ class App:
     def _answer(self, question: str) -> None:
         self._screen.blank_line()
         try:
-            self._screen.reply(self._conversation.ask(question))
+            with self._screen.working() as show_progress:
+                answer = self._conversation.ask(question, show_progress)
+            self._screen.reply(answer)
         except ModelError as error:
             self._screen.error(str(error))
         except KeyboardInterrupt:
