@@ -17,8 +17,8 @@ StepInto helps you learn an unfamiliar codebase. It never writes your code for y
 You need Python 3.11 or newer and a free [Gemini API key](https://aistudio.google.com/apikey).
 
 ```bash
-git clone https://github.com/DityaSen29/StepInto.git
-cd StepInto
+git clone https://github.com/DityaSen29/stepinto.git
+cd stepinto
 python -m venv .venv
 .venv\Scripts\activate        # On macOS or Linux: source .venv/bin/activate
 pip install -e .
