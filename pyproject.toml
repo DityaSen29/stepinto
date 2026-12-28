@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Understand code one step at a time, from your terminal."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "google-genai>=3.12",
     "prompt-toolkit>=3.0.50",

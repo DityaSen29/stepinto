@@ -99,3 +99,7 @@ ruff check . && ruff format --check .
 ```
 
 Accuracy checks: [Explore](evals/explore/README.md) and the [path finder](evals/pathfinder/README.md).
+
+## Licence
+
+[MIT](LICENSE). You can use, change and share StepInto if you keep the copyright notice.
