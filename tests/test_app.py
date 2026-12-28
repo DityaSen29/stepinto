@@ -1,7 +1,7 @@
 import io
 
 import pytest
-from fakes import says
+from fakes import FakeKeyboard, says
 from rich.console import Console
 
 from stepinto.app import App
@@ -13,17 +13,7 @@ from stepinto.repo.files import RepoFiles
 from stepinto.run_log import RunLog, new_log_path
 from stepinto.settings import Settings
 from stepinto.terminal.screen import Screen
-
-
-class FakeKeyboard:
-    def __init__(self, lines):
-        self.lines = iter(lines)
-
-    def read_line(self, mode):
-        item = next(self.lines, EOFError())
-        if isinstance(item, BaseException):
-            raise item
-        return item
+from stepinto.walk.walker import Walker
 
 
 class EchoModel:
@@ -44,16 +34,20 @@ def chat(tmp_path):
 
     def run(*lines, settings=None):
         console = Console(file=io.StringIO(), width=200, color_system=None)
+        screen = Screen(console, plain=True)
+        keyboard = FakeKeyboard(lines)
+        log = RunLog(new_log_path())
         app = App(
-            screen=Screen(console, plain=True),
-            keyboard=FakeKeyboard(lines),
+            screen=screen,
+            keyboard=keyboard,
             settings=settings or Settings(has_seen_repo_privacy_notice=True),
             conversation=Conversation(
                 EchoModel("first"),
                 explore_mode(files),
                 ReferenceChecker(files),
-                RunLog(new_log_path()),
+                log,
             ),
+            walker=Walker(screen, keyboard, files, log),
             connect=EchoModel,
             model_name="first",
         )
@@ -147,3 +141,10 @@ def test_session_survives_unsaved_settings(chat, monkeypatch):
     shown = chat("/theme light", "one")
     assert "Couldn't save your settings" in shown
     assert "heard one" in shown
+
+
+def test_walk_returns_to_explore(chat, write_repo):
+    write_repo({"app.py": "def a():\n    b()\n\n\ndef b(): ...\ndef c(): ...\n"})
+    shown = chat("/walk a", "quit", "one")
+    assert "Walk stopped." in shown
+    assert "heard one after 0 messages" in shown

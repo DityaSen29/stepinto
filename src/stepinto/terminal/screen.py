@@ -2,13 +2,16 @@
 
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from itertools import zip_longest
+from textwrap import dedent
 
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.padding import Padding
 from rich.panel import Panel
 from rich.style import Style
+from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme as RichTheme
@@ -26,7 +29,16 @@ from stepinto.terminal.theme import (
 LOGO_STEPS = ("██", "████", "██████")
 PANEL_WIDTH = 60
 INDENT = 2
+PATH_WIDTH = 50  # Where the file names beside a path start.
 MAX_STATUS_LENGTH = 50  # Leaves room for the rest of the line.
+
+
+@dataclass(frozen=True)
+class PathEntry:
+    """One function on the way to where we are."""
+
+    signature: str
+    place: str
 
 
 class Screen:
@@ -101,6 +113,10 @@ class Screen:
     def success(self, text: str) -> None:
         self._print_indented(Text(f"{self.symbols.correct} {text}", self.theme.correct))
 
+    def not_quite(self, text: str) -> None:
+        symbol = self.symbols.not_quite
+        self._print_indented(Text(f"{symbol} {text}", self.theme.not_quite))
+
     def error(self, text: str) -> None:
         self._print_indented(Text(f"{self.symbols.error} {text}", self.theme.error))
 
@@ -110,6 +126,43 @@ class Screen:
         for name, description in rows:
             grid.add_row(Text(name, self.theme.accent), Text(description))
         self._print_indented(grid)
+
+    def heading(self, *parts: str) -> None:
+        self.hint(f" {self.symbols.separator} ".join(parts))
+
+    def choices(self, choices: Iterable[str]) -> None:
+        """Show what the user can type now."""
+        self.heading(*choices)
+
+    def path(self, entries: Iterable[PathEntry]) -> None:
+        """Show each function one level deeper than the one that called it."""
+        for depth, entry in enumerate(entries, start=1):
+            arrow = "" if depth == 1 else f"{self.symbols.step} "
+            name = f"{' ' * 4 * (depth - 2)}{arrow}{entry.signature}"
+            line = Text(f"{name:<{PATH_WIDTH}}  ", self.theme.depth_color(depth))
+            self._print_indented(line.append(entry.place, self.theme.quiet))
+
+    def code(self, lines: Iterable[str], first_line: int) -> None:
+        """Show part of a Python file with its real line numbers."""
+        code = dedent(remove_control_characters("\n".join(lines)))
+        if self.is_plain:
+            numbered = (
+                f"{number:>4}  {line}"
+                for number, line in enumerate(code.split("\n"), start=first_line)
+            )
+            self._print_indented(Text("\n".join(numbered)))
+            return
+        self._print_indented(
+            Syntax(
+                code,
+                "python",
+                theme=self.theme.code_style,
+                line_numbers=True,
+                start_line=first_line,
+                word_wrap=True,
+                background_color="default",
+            )
+        )
 
     def blank_line(self) -> None:
         self.console.print()
@@ -139,7 +192,7 @@ class Screen:
                 Markdown(answer, code_theme=self.theme.code_style, hyperlinks=False)
             )
 
-    def _print_indented(self, content: Text | Table | Markdown) -> None:
+    def _print_indented(self, content: Text | Table | Markdown | Syntax) -> None:
         self.console.print(Padding(content, (0, INDENT)))
 
 

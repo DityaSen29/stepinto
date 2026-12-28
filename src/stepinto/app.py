@@ -11,6 +11,7 @@ from stepinto.settings import Settings
 from stepinto.terminal.keyboard import Keyboard
 from stepinto.terminal.screen import Screen
 from stepinto.terminal.theme import THEMES
+from stepinto.walk.walker import Walker
 
 PRIVACY_NOTICE = (
     "Your questions, and the parts of this repo needed to answer them, go to "
@@ -35,6 +36,7 @@ class App:
         keyboard: Keyboard,
         settings: Settings,
         conversation: Conversation,
+        walker: Walker,
         connect: Callable[[str], ChatModel],
         model_name: str,
     ) -> None:
@@ -44,8 +46,11 @@ class App:
         self._connect = connect
         self._model_name = model_name
         self._conversation = conversation
+        self._walker = walker
+        self._last_answer = ""
         self._is_running = False
         self._commands = {
+            "/walk": Command(self._walk, "/walk [name]", "Step through real code"),
             "/help": Command(self._show_help, "/help", "Show this list"),
             "/model": Command(
                 self._change_model, "/model [name]", "See or change the AI model"
@@ -59,7 +64,7 @@ class App:
     def run(self, repo: str) -> None:
         """Welcome the user, then answer until they leave."""
         self._screen.welcome(repo, self._model_name)
-        self._screen.message("Ask about this repo, or type /help.")
+        self._screen.message("Ask about this repo, or type /walk to step through it.")
         self._show_privacy_notice_once()
         self._is_running = True
         while self._is_running:
@@ -90,6 +95,7 @@ class App:
         try:
             with self._screen.working() as show_progress:
                 answer = self._conversation.ask(question, show_progress)
+            self._last_answer = answer
             self._screen.reply(answer)
         except ModelError as error:
             self._screen.error(str(error))
@@ -97,6 +103,13 @@ class App:
             self._screen.hint("Stopped. That question won't be remembered.")
 
     # Commands
+
+    def _walk(self, name: str) -> None:
+        self._screen.blank_line()
+        try:
+            self._walker.walk(name, self._conversation.model, self._last_answer)
+        except KeyboardInterrupt:
+            self._screen.hint("Stopped.")
 
     def _run_command(self, line: str) -> None:
         name, _, argument = line.partition(" ")

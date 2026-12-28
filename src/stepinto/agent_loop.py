@@ -3,17 +3,17 @@
 import time
 from collections.abc import Callable, Sequence
 
-from stepinto.background import NoResponseError, call_in_background
 from stepinto.mode import Mode
 from stepinto.models.base import (
     ChatModel,
     LimitReachedError,
     Message,
-    ModelError,
     Reply,
     Role,
     Step,
+    ToolResult,
 )
+from stepinto.models.request import Request, send, text_of
 from stepinto.run_log import RunLog
 from stepinto.tool import Tool
 from stepinto.toolbox import Toolbox
@@ -23,6 +23,9 @@ TIME_LIMIT_SECONDS = 60
 # Free limits reset every minute. A longer wait means a daily limit was reached.
 LONGEST_WAIT_SECONDS = 60
 MAX_WAITS = 3
+
+MAX_FINAL_TRIES = 3
+NO_CALLS_LEFT = "Not run. You have no tool calls left, so answer in plain text."
 
 LAST_STEP = Message(
     Role.USER,
@@ -53,12 +56,23 @@ class AgentLoop:
             reply = self._ask_model(steps, tools)
             steps += reply.steps
             if not reply.tool_calls:
-                return _text_of(reply)
+                return text_of(reply)
             steps += [self._toolbox.use(call) for call in reply.tool_calls]
+        return self._final_answer(steps)
+
+    def _final_answer(self, steps: list[Step]) -> str:
+        """Get an answer without tools. The model sometimes asks for one anyway."""
         steps.append(LAST_STEP)
-        reply = self._ask_model(steps, ())
-        steps += reply.steps
-        return _text_of(reply)
+        for _ in range(MAX_FINAL_TRIES):
+            reply = self._ask_model(steps, ())
+            steps += reply.steps
+            if reply.text or not reply.tool_calls:
+                break
+            steps += [
+                ToolResult(call, NO_CALLS_LEFT, is_error=True)
+                for call in reply.tool_calls
+            ]
+        return text_of(reply)
 
     def _ask_model(self, steps: Sequence[Step], tools: Sequence[Tool]) -> Reply:
         """Send one request, waiting first if a free limit was reached."""
@@ -76,26 +90,5 @@ class AgentLoop:
         return self._send(steps, tools)
 
     def _send(self, steps: Sequence[Step], tools: Sequence[Tool]) -> Reply:
-        started = time.monotonic()
-        try:
-            reply = call_in_background(
-                lambda: self._model.reply(steps, self._mode.instructions, tools),
-                TIME_LIMIT_SECONDS,
-            )
-        except NoResponseError as error:
-            raise ModelError(
-                "The model took too long to answer. Try again, or switch with /model."
-            ) from error
-        self._log.record(
-            "model",
-            seconds=round(time.monotonic() - started, 1),
-            input_tokens=reply.input_tokens,
-            output_tokens=reply.output_tokens,
-        )
-        return reply
-
-
-def _text_of(reply: Reply) -> str:
-    if not reply.text:
-        raise ModelError("The model sent an empty answer. Try asking again.")
-    return reply.text
+        request = Request(steps, self._mode.instructions, tools)
+        return send(request, self._model, self._log, TIME_LIMIT_SECONDS)

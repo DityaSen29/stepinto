@@ -53,6 +53,14 @@ class ReferenceChecker:
         return all(1 <= int(number) <= count for number in re.findall(r"\d+", lines))
 
 
+def find_references(answer: str) -> list[tuple[str, int]]:
+    """List the files an answer points to, each with its first line."""
+    return [
+        (match["path"], int(re.findall(r"\d+", match["lines"])[0]))
+        for match in REFERENCE.finditer(answer)
+    ]
+
+
 def _find(name: str, paths: list[str]) -> str | None:
     """Find a file by its path, or by a shorter ending that only it has."""
     name = name.replace("\\", "/").removeprefix("./")

@@ -18,6 +18,7 @@ from stepinto.settings import Settings, create_key_file, find_api_key
 from stepinto.terminal.keyboard import choose_keyboard
 from stepinto.terminal.screen import Screen
 from stepinto.terminal.theme import DEFAULT_THEME, THEMES
+from stepinto.walk.walker import Walker
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -33,16 +34,19 @@ def main(arguments: list[str] | None = None) -> int:
         return 1
     model_name = settings.model if settings.model in MODELS else DEFAULT_MODEL
     files = RepoFiles(options.folder)
+    log = RunLog(new_log_path())
+    keyboard = choose_keyboard(screen)
     app = App(
         screen=screen,
-        keyboard=choose_keyboard(screen),
+        keyboard=keyboard,
         settings=settings,
         conversation=Conversation(
             GeminiModel(api_key, model_name),
             explore_mode(files),
             ReferenceChecker(files),
-            RunLog(new_log_path()),
+            log,
         ),
+        walker=Walker(screen, keyboard, files, log),
         connect=lambda name: GeminiModel(api_key, name),
         model_name=model_name,
     )

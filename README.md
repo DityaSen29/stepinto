@@ -4,13 +4,13 @@ Understand code one step at a time, from your terminal.
 
 StepInto helps you learn an unfamiliar codebase. It never writes your code for you.
 
-> **Early development.** Explore works today. Walk comes next.
+> **Early development.** Explore and Walk work today. Hints and saved progress come next.
 
 | Part | What it does | Status |
 |---|---|---|
 | Explore | Ask about a repo and get answers with real files and lines | Works |
-| Path finder | Works out which function calls which, without running the code | Works, will power Walk |
-| Walk | Step through a real path like a debugger, guessing each step before you see it | Next |
+| Path finder | Works out which function calls which, without running the code | Works, powers Walk |
+| Walk | Step through a real path like a debugger, guessing each step before you see it | Works for Python |
 
 ## Set up
 
@@ -38,14 +38,40 @@ Type a question about the repo and press Enter, such as `Where are notes saved?`
 
 StepInto searches and reads the code, then answers with references such as `src/notes.py:12`. It checks that each one is a real file and line before showing it. The explanation comes from an AI, so open the lines and check anything important.
 
+### Walk through code
+
+Type `/walk` to pick from a few starting points, or `/walk` and a function's name, such as `/walk save_note`. After an answer in Explore, `/walk` suggests the functions it pointed to first.
+
+```text
+walk · run() · step 1 of up to 8
+
+run(ctx, override, commandline)                     src/dotenv/cli.py:207
+
+Run command with environment variables present.
+Reading from top to bottom, what does it call first?
+
+1   DotEnv()
+2   unset_key()
+3   resolve_variables()
+
+1 · 2 · 3 · skip · quit
+```
+
+Guess, and StepInto shows the real code. Then go `into` that function, `over` it, or back `out`. Code decides whether you're right, and the AI only explains why.
+
+A walk goes through every branch from top to bottom, because StepInto never runs the code. When a call only happens sometimes, it tells you when, such as "only happens if `loud`".
+
+### Commands
+
 | Command | What it does |
 |---|---|
+| `/walk [name]` | Step through real code |
 | `/model` | See or change the Gemini model |
 | `/theme` | Switch between `dark`, `light` and `basic` colours |
 | `/help` | List the commands |
 | `/exit` | Leave |
 
-Ctrl-C stops an answer. For a version without colours or symbols, run `stepinto --plain`.
+Ctrl-C stops an answer or leaves a walk. For a version without colours or symbols, run `stepinto --plain`.
 
 ## Your data
 
@@ -59,6 +85,8 @@ Ctrl-C stops an answer. For a version without colours or symbols, run `stepinto 
 
 - Gemini's free tier allowed 15 requests a minute when we checked in December 2026. A question usually takes about 6, so after two or three quick questions StepInto waits up to a minute and tells you.
 - One question can use at most 15 tool calls. After that, StepInto answers with what it has found.
+- Walk only follows Python, and skips folders such as `tests` and `docs`. Some calls can't be worked out by reading, and it tells you which.
+- Each guess in a walk uses one request. If the limit runs out, you can keep walking without explanations.
 
 ## Develop
 

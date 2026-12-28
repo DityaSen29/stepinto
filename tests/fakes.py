@@ -24,3 +24,16 @@ class FakeModel:
         if isinstance(reply, Exception):
             raise reply
         return reply
+
+
+class FakeKeyboard:
+    """Types prepared lines, then sends the end of the input."""
+
+    def __init__(self, lines):
+        self.lines = iter(lines)
+
+    def read_line(self, mode, depth=1):
+        item = next(self.lines, EOFError())
+        if isinstance(item, BaseException):
+            raise item
+        return item

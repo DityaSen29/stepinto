@@ -151,12 +151,21 @@ def test_stops_offering_tools_at_the_limit(start, monkeypatch):
     assert "no tool calls left" in steps[-1].text
 
 
+def test_asking_for_a_tool_after_the_limit_is_refused(start, monkeypatch):
+    monkeypatch.setattr(toolbox, "MAX_CALLS", 1)
+    chat = start(calls(read("1")), calls(read("2")), says("Best guess"))
+    assert ask(chat, "one") == "Best guess"
+    refused = results_sent(chat)[-1]
+    assert refused.is_error
+    assert refused.call.id == "2"
+
+
 def test_model_that_never_answers_cannot_loop_forever(start, monkeypatch):
     monkeypatch.setattr(toolbox, "MAX_CALLS", 3)
     chat = start(*[calls(read())] * 20)
     with pytest.raises(ModelError):
         ask(chat, "one")
-    assert len(chat.model.requests) == 4
+    assert len(chat.model.requests) == 3 + agent_loop.MAX_FINAL_TRIES
 
 
 def test_long_results_are_cut(start, monkeypatch):

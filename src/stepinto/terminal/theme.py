@@ -18,6 +18,10 @@ class Theme:
     def accent(self) -> str:
         return self.depth[0]
 
+    def depth_color(self, depth: int) -> str:
+        """Return the colour for a depth. They repeat after the last one."""
+        return self.depth[(depth - 1) % len(self.depth)]
+
 
 THEMES = {
     "dark": Theme(
@@ -55,7 +59,8 @@ class Symbols:
     not_quite: str
     error: str
     separator: str
+    step: str
 
 
-FANCY_SYMBOLS = Symbols("›", "✓", "~", "✗", "·")
-PLAIN_SYMBOLS = Symbols(">", "[ok]", "[~]", "[x]", "-")
+FANCY_SYMBOLS = Symbols("›", "✓", "~", "✗", "·", "└─▸")
+PLAIN_SYMBOLS = Symbols(">", "[ok]", "[~]", "[x]", "-", "`->")

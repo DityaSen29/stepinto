@@ -10,12 +10,20 @@ from prompt_toolkit.styles import Style
 from stepinto.terminal.screen import Screen
 
 # prompt_toolkit has its own names for the terminal's basic colours.
-BASIC_COLORS = {"cyan": "ansicyan"}
+BASIC_COLORS = {
+    "cyan": "ansicyan",
+    "blue": "ansiblue",
+    "magenta": "ansimagenta",
+    "bright_magenta": "ansibrightmagenta",
+}
 
 
 class Keyboard(Protocol):
-    def read_line(self, mode: str) -> str:
-        """Return one line, or raise EOFError when there is no more input."""
+    def read_line(self, mode: str, depth: int = 1) -> str:
+        """Return one line, or raise EOFError when there is no more input.
+
+        The prompt's colour shows how deep into the code we are.
+        """
         ...
 
 
@@ -26,9 +34,9 @@ class InteractiveKeyboard:
         self._screen = screen
         self._session: PromptSession[str] = PromptSession()
 
-    def read_line(self, mode: str) -> str:
-        accent = self._screen.theme.accent
-        style = Style.from_dict({"prompt": BASIC_COLORS.get(accent, accent)})
+    def read_line(self, mode: str, depth: int = 1) -> str:
+        color = self._screen.theme.depth_color(depth)
+        style = Style.from_dict({"prompt": BASIC_COLORS.get(color, color)})
         return self._session.prompt(
             [("class:prompt", _prompt_text(mode, self._screen))],
             style=style,
@@ -42,7 +50,7 @@ class PipedKeyboard:
     def __init__(self, screen: Screen) -> None:
         self._screen = screen
 
-    def read_line(self, mode: str) -> str:
+    def read_line(self, mode: str, depth: int = 1) -> str:
         line = input(_prompt_text(mode, self._screen))
         self._screen.blank_line()
         return line

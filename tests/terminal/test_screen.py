@@ -3,7 +3,7 @@ import io
 import pytest
 from rich.console import Console
 
-from stepinto.terminal.screen import PANEL_WIDTH, Screen
+from stepinto.terminal.screen import PANEL_WIDTH, PathEntry, Screen
 from stepinto.terminal.theme import THEMES
 
 
@@ -91,3 +91,27 @@ def test_status_line_updates_in_a_terminal():
     with screen.working() as show_progress:
         show_progress("Reading notes.py")
     assert "Reading notes.py  (Ctrl-C to stop)" in output(screen)
+
+
+def test_path_goes_one_level_deeper_for_each_function():
+    screen = make_screen(colors=None)
+    screen.path([PathEntry("main()", "a.py:1"), PathEntry("b()", "b.py:2")] * 2)
+    lines = output(screen).splitlines()
+    assert lines[0].startswith("  main()")
+    assert lines[1].startswith("  └─▸ b()")
+    assert lines[3].startswith("          └─▸ b()")
+    assert lines[0].index("a.py:1") == lines[1].index("b.py:2")
+
+
+def test_code_keeps_its_line_numbers():
+    for plain in (False, True):
+        screen = make_screen(plain=plain, colors=None)
+        screen.code(["    if a:", "        b()\x1b[2J"], first_line=41)
+        first, second = output(screen).splitlines()
+        assert first.split() == ["41", "if", "a:"]
+        assert second.split() == ["42", "b()[2J"]
+
+
+def test_depth_colours_repeat_after_the_fourth():
+    theme = THEMES["dark"]
+    assert theme.depth_color(1) == theme.depth_color(5) == theme.accent
