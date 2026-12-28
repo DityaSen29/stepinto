@@ -1,0 +1,67 @@
+{
+  "about": "Every call these functions make to code inside their own repo, worked out by hand from the source. Each entry is [line, function reached]. Functions were picked at random before the path finder was written.",
+  "repos": {
+    "python-dotenv": {
+      "url": "https://github.com/theskumar/python-dotenv",
+      "commit": "3343253353f8a1a3acef6b2563c8f9a5d3206a4c",
+      "functions": {
+        "dotenv.cli.run_command": [],
+        "dotenv.cli.set_value": [[144, "dotenv.main.set_key"]],
+        "dotenv.main.rewrite": [
+          [219, "dotenv.main._discard_temp_file"],
+          [222, "dotenv.main._discard_temp_file"]
+        ],
+        "dotenv.cli.run": [
+          [216, "dotenv.main.DotEnv.__init__"],
+          [216, "dotenv.main.DotEnv.dict"],
+          [224, "dotenv.cli.run_command"]
+        ],
+        "dotenv.parser.parse_unquoted_value": [[132, "dotenv.parser.Reader.read_regex"]],
+        "dotenv.main._is_file_or_fifo": [],
+        "dotenv.main.DotEnv.set_as_environment_variables": [
+          [104, "dotenv.main.DotEnv.dict"],
+          [107, "dotenv.main.DotEnv.dict"]
+        ],
+        "dotenv.main._discard_temp_file": [],
+        "dotenv.main._walk_to_root": [],
+        "dotenv.main.DotEnv.dict": [
+          [83, "dotenv.main.DotEnv.parse"],
+          [87, "dotenv.main.resolve_variables"]
+        ]
+      }
+    },
+    "click": {
+      "url": "https://github.com/pallets/click",
+      "commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+      "functions": {
+        "click._termui_impl.raw_terminal": [[940, "click._compat.isatty"]],
+        "click.formatting.HelpFormatter.__init__": [],
+        "click.types.Path.coerce_path_result": [],
+        "click.types.Choice.__repr__": [],
+        "click.testing.CliRunner.isolated_filesystem": [],
+        "click._termui_impl.ProgressBar.time_per_iteration": [],
+        "click.core.Command.get_help": [
+          [1239, "click.core.Context.make_formatter"],
+          [1240, "click.core.Command.format_help"],
+          [1241, "click.formatting.HelpFormatter.getvalue"]
+        ],
+        "click._termui_impl.Editor.edit": [[781, "click._termui_impl.Editor.edit_files"]],
+        "click.decorators._param_memo": [],
+        "click.testing.CliRunner.invoke": [
+          [657, "click.testing._FDCapture.__init__"],
+          [658, "click.testing._FDCapture.__init__"],
+          [660, "click.testing._FDCapture.start"],
+          [661, "click.testing._FDCapture.start"],
+          [665, "click.testing.CliRunner.isolation"],
+          [683, "click.testing.CliRunner.get_default_prog_name"],
+          [686, "click.core.Command.main"],
+          [718, "click.testing._FDCapture.stop"],
+          [719, "click.testing._FDCapture.stop"],
+          [721, "click.testing.BytesIOCopy.write"],
+          [723, "click.testing.BytesIOCopy.write"],
+          [729, "click.testing.Result.__init__"]
+        ]
+      }
+    }
+  }
+}

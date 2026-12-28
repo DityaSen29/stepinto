@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stepinto"
+version = "0.1.0"
+description = "Understand code one step at a time, from your terminal."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "google-genai>=3.12",
+    "prompt-toolkit>=3.0.50",
+    "python-dotenv>=1.1",
+    "rich>=14.0",
+]
+
+[project.scripts]
+stepinto = "stepinto.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=9.0", "pytest-cov>=6.0", "ruff>=0.15"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers -m 'not live'"
+markers = ["live: calls the real Gemini API and needs a key"]
+
+[tool.ruff]
+line-length = 88
+extend-exclude = ["evals/repos"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "N"]
+ignore = ["RUF001"]
