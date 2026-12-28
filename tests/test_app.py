@@ -1,0 +1,135 @@
+import io
+
+import pytest
+from rich.console import Console
+
+from stepinto.app import App
+from stepinto.models.base import ModelError
+from stepinto.settings import Settings
+from stepinto.terminal.screen import Screen
+
+
+class FakeKeyboard:
+    def __init__(self, lines):
+        self.lines = iter(lines)
+
+    def read_line(self, mode):
+        item = next(self.lines, EOFError())
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+
+class EchoModel:
+    def __init__(self, name):
+        self.name = name
+
+    def stream_reply(self, messages, instructions):
+        question = messages[-1].text
+        if question == "fail":
+            raise ModelError("Gemini is busy.")
+        yield f"{self.name} heard {question} after {len(messages) - 1} messages"
+
+
+@pytest.fixture
+def chat():
+    """Run a session with the given lines and return what was shown."""
+
+    def run(*lines, settings=None):
+        console = Console(file=io.StringIO(), width=200, color_system=None)
+        app = App(
+            screen=Screen(console, plain=True),
+            keyboard=FakeKeyboard(lines),
+            settings=settings or Settings(has_seen_privacy_notice=True),
+            connect=EchoModel,
+            model_name="first",
+        )
+        app.run("app")
+        return console.file.getvalue()
+
+    return run
+
+
+def test_answers_questions_and_keeps_history(chat):
+    shown = chat("one", "two")
+    assert "first heard one after 0 messages" in shown
+    assert "first heard two after 2 messages" in shown
+
+
+def test_blank_lines_are_ignored(chat):
+    assert "heard" not in chat("", "   ")
+
+
+def test_exit_stops_the_session(chat):
+    assert "heard" not in chat("/exit", "one")
+
+
+def test_ctrl_c_at_the_prompt_leaves(chat):
+    shown = chat(KeyboardInterrupt(), "one")
+    assert "heard" not in shown
+    assert "See you next time" in shown
+
+
+def test_chat_continues_after_an_error(chat):
+    shown = chat("fail", "one")
+    assert "[x] Gemini is busy." in shown
+    assert "heard one after 0 messages" in shown
+
+
+def test_ctrl_c_during_an_answer_returns_to_the_prompt(chat, monkeypatch):
+    replies = iter([KeyboardInterrupt(), None])
+
+    def interrupted_once(self, pieces):
+        if error := next(replies):
+            raise error
+        self.message("".join(pieces))
+
+    monkeypatch.setattr(Screen, "reply", interrupted_once)
+    shown = chat("one", "two")
+    assert "Stopped." in shown
+    assert "heard two after 0 messages" in shown
+
+
+def test_help_lists_commands(chat):
+    shown = chat("/help")
+    for name in ("/help", "/model", "/theme", "/exit"):
+        assert name in shown
+
+
+def test_mistyped_command_gets_a_suggestion(chat):
+    assert "Try /theme." in chat("/thme")
+    assert "Try /help." in chat("/zzzzzz")
+
+
+def test_model_change_keeps_history_and_is_saved(chat):
+    shown = chat("one", "/model gemini-3.8-flash", "two")
+    assert "gemini-3.8-flash heard two after 2 messages" in shown
+    assert Settings.load().model == "gemini-3.8-flash"
+
+
+def test_unknown_model_shows_choices(chat):
+    shown = chat("/model nope")
+    assert "no option called nope" in shown
+    assert "gemini-3.5-flash-lite" in shown
+    assert Settings.load().model is None
+
+
+def test_theme_change_is_saved(chat):
+    assert "only supports the basic theme" in chat("/theme light")
+    assert Settings.load().theme == "light"
+
+
+def test_privacy_notice_appears_only_once(chat):
+    settings = Settings()
+    assert "Google may use them" in chat(settings=settings)
+    assert "Google may use them" not in chat(settings=Settings.load())
+
+
+def test_session_survives_unsaved_settings(chat, monkeypatch):
+    def fail(self):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Settings, "save", fail)
+    shown = chat("/theme light", "one")
+    assert "Couldn't save your settings" in shown
+    assert "heard one" in shown
