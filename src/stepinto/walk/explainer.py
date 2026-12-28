@@ -1,14 +1,15 @@
 """Ask the model why one function calls another."""
 
 from stepinto.models.base import ChatModel, Message, Role
-from stepinto.models.request import Request, send, text_of
+from stepinto.models.request import Request, RequestSender, TimeLimits, text_of
 from stepinto.pathfinder import Location
+from stepinto.progress import ShowProgress
 from stepinto.references import ReferenceChecker
 from stepinto.run_log import RunLog
 from stepinto.walk.function_reader import FunctionReader
 from stepinto.walk.steps import Step
 
-TIME_LIMIT_SECONDS = 20
+LIMITS = TimeLimits(request_seconds=15, total_seconds=30)
 MAX_LINES = 80  # For each function. Send only the code that's needed.
 
 INSTRUCTIONS = """\
@@ -47,7 +48,7 @@ class Explainer:
         self._references = references
         self._log = log
 
-    def explain(self, caller: Location, step: Step) -> str:
+    def explain(self, caller: Location, step: Step, show_progress: ShowProgress) -> str:
         """Return a short explanation, or raise ModelError."""
         [line] = self._reader.lines(caller, step.call.line, step.call.line)
         question = QUESTION.format(
@@ -59,8 +60,8 @@ class Explainer:
             target_code=self._code(step.target),
         )
         request = Request((Message(Role.USER, question),), INSTRUCTIONS)
-        reply = send(request, self._model, self._log, TIME_LIMIT_SECONDS)
-        return self._references.check(text_of(reply)).text
+        sender = RequestSender(self._model, self._log, show_progress, LIMITS)
+        return self._references.check(text_of(sender.send(request))).text
 
     def _code(self, function: Location) -> str:
         return "\n".join(self._reader.whole(function)[:MAX_LINES])

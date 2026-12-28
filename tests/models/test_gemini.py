@@ -1,3 +1,4 @@
+from functools import cache
 from types import SimpleNamespace as Fake
 
 import pytest
@@ -11,7 +12,7 @@ from stepinto.models.base import (
     ToolCall,
     ToolResult,
 )
-from stepinto.models.gemini import HTTP_OPTIONS, GeminiModel, explain
+from stepinto.models.gemini import GeminiModel
 from stepinto.tool import Parameter, Tool
 
 
@@ -22,8 +23,14 @@ class LibraryError(Exception):
         self.response = Fake(headers=headers)
 
 
+@cache
+def shared_model():
+    """Creating a real client is slow, and each test replaces it anyway."""
+    return GeminiModel("fake-key", "some-model")
+
+
 def model_with(create):
-    model = GeminiModel("fake-key", "some-model")
+    model = shared_model()
     model._client = Fake(interactions=Fake(create=create))
     return model
 
@@ -103,32 +110,37 @@ def test_describes_tools():
         (LibraryError(429), "free limit"),
         (LibraryError(503), "busy"),
         (LibraryError(400, "bad"), "error 400"),
-        (OSError("no network"), "internet"),
+        (
+            ValueError("surprise"),
+            "unexpected went wrong while asking Gemini (ValueError)",
+        ),
     ],
 )
 def test_library_errors_become_advice(error, advice):
-    assert advice in explain(error)
-
     def fail(**_):
         raise error
 
     with pytest.raises(ModelError) as caught:
         model_with(fail).reply([], "", [])
+    assert advice in str(caught.value)
     assert caught.value.__cause__ is error
 
 
 @pytest.mark.parametrize(
-    ("headers", "seconds"),
-    [({"retry-after": "44"}, 44), ({}, None), ({"retry-after": "Mon, 1 Jan"}, None)],
+    ("headers", "seconds", "when"),
+    [
+        ({"retry-after": "44"}, 44, "in 44 seconds"),
+        ({"retry-after": "600"}, 600, "in about 10 minutes"),
+        ({"retry-after": "78714"}, 78714, "in about 22 hours"),
+        ({}, None, "later"),
+        ({"retry-after": "Mon, 1 Jan"}, None, "later"),
+    ],
 )
-def test_limit_says_how_long_to_wait(headers, seconds):
+def test_limit_says_how_long_to_wait(headers, seconds, when):
     def fail(**_):
         raise LibraryError(429, **headers)
 
     with pytest.raises(LimitReachedError) as caught:
         model_with(fail).reply([], "", [])
     assert caught.value.retry_after_seconds == seconds
-
-
-def test_library_does_not_wait_silently_at_the_limit():
-    assert 429 not in HTTP_OPTIONS["retry_options"]["http_status_codes"]
+    assert f"Try again {when}, or" in str(caught.value)

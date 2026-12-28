@@ -29,8 +29,7 @@ class Walker:
 
     def walk(self, name: str, model: ChatModel, last_answer: str) -> None:
         """Walk from the named function, or from one the user picks."""
-        with self._screen.working() as show_progress:
-            show_progress("Reading the code")
+        with self._screen.working("Reading the code"):
             # Read again each time, because the user may have edited the code.
             finder = PathFinder(self._files.root)
             points = StartingPoints(finder)

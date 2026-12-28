@@ -50,6 +50,7 @@ def chat(tmp_path):
             walker=Walker(screen, keyboard, files, log),
             connect=EchoModel,
             model_name="first",
+            log=log,
         )
         app.run("app")
         return console.file.getvalue()
@@ -148,3 +149,18 @@ def test_walk_returns_to_explore(chat, write_repo):
     shown = chat("/walk a", "quit", "one")
     assert "Walk stopped." in shown
     assert "heard one after 0 messages" in shown
+
+
+def test_a_bug_does_not_end_the_session(chat, monkeypatch, private_user_folder):
+    def broken(self, name, model, last_answer):
+        raise KeyError("something private")
+
+    monkeypatch.setattr(Walker, "walk", broken)
+    shown = chat("/walk", "one")
+    assert "Something broke inside StepInto." in shown
+    assert "heard one" in shown
+    [log] = (private_user_folder / "logs").iterdir()
+    text = log.read_text()
+    assert '"kind": "KeyError"' in text
+    assert "test_app.py:" in text
+    assert "private" not in text

@@ -1,12 +1,13 @@
 """Print everything StepInto shows, in one consistent style."""
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import zip_longest
 from textwrap import dedent
 
 from rich.console import Console
+from rich.live import Live
 from rich.markdown import Markdown
 from rich.padding import Padding
 from rich.panel import Panel
@@ -17,6 +18,8 @@ from rich.text import Text
 from rich.theme import Theme as RichTheme
 
 from stepinto import __version__
+from stepinto.progress import ShowProgress
+from stepinto.terminal.activity import MAX_ACTIVITY_LENGTH, ActivityLine
 from stepinto.terminal.text import remove_control_characters, shorten
 from stepinto.terminal.theme import (
     DEFAULT_THEME,
@@ -30,7 +33,7 @@ LOGO_STEPS = ("██", "████", "██████")
 PANEL_WIDTH = 60
 INDENT = 2
 PATH_WIDTH = 50  # Where the file names beside a path start.
-MAX_STATUS_LENGTH = 50  # Leaves room for the rest of the line.
+REFRESHES_PER_SECOND = 8
 
 
 @dataclass(frozen=True)
@@ -168,20 +171,23 @@ class Screen:
         self.console.print()
 
     @contextmanager
-    def working(self) -> Iterator[Callable[[str], None]]:
-        """Show a status line until the work ends. Yields a way to update it."""
+    def working(self, main_activity: str = "Thinking") -> Iterator[ShowProgress]:
+        """Animate a line until the work ends. Yields a way to update it."""
         if self.is_plain or not self.console.is_terminal:
-            yield lambda activity: self.hint(shorten(activity, MAX_STATUS_LENGTH))
+            yield self._list_activity
             return
+        line = ActivityLine(main_activity, self.theme)
+        with Live(
+            Padding(line, (0, INDENT)),
+            console=self.console,
+            refresh_per_second=REFRESHES_PER_SECOND,
+            transient=True,  # Leave nothing behind when the work ends.
+        ):
+            yield line.update
 
-        def text_for(activity: str) -> Text:
-            short = shorten(activity, MAX_STATUS_LENGTH)
-            return Text(f"{short}  (Ctrl-C to stop)", self.theme.quiet)
-
-        with self.console.status(
-            text_for("Thinking"), spinner_style=self.theme.accent
-        ) as status:
-            yield lambda activity: status.update(text_for(activity))
+    def _list_activity(self, activity: str, wait_seconds: int = 0) -> None:
+        wait = f" in {wait_seconds} seconds" if wait_seconds else ""
+        self.hint(f"{shorten(activity, MAX_ACTIVITY_LENGTH)}{wait}")
 
     def reply(self, answer: str) -> None:
         answer = remove_control_characters(answer)

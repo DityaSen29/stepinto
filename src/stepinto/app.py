@@ -7,6 +7,7 @@ from difflib import get_close_matches
 from stepinto.conversation import Conversation
 from stepinto.models.base import ChatModel, ModelError
 from stepinto.models.gemini import MODELS
+from stepinto.run_log import RunLog
 from stepinto.settings import Settings
 from stepinto.terminal.keyboard import Keyboard
 from stepinto.terminal.screen import Screen
@@ -39,6 +40,7 @@ class App:
         walker: Walker,
         connect: Callable[[str], ChatModel],
         model_name: str,
+        log: RunLog,
     ) -> None:
         self._screen = screen
         self._keyboard = keyboard
@@ -47,6 +49,7 @@ class App:
         self._model_name = model_name
         self._conversation = conversation
         self._walker = walker
+        self._log = log
         self._last_answer = ""
         self._is_running = False
         self._commands = {
@@ -73,7 +76,7 @@ class App:
                 line = self._keyboard.read_line("explore").strip()
             except (EOFError, KeyboardInterrupt):
                 break
-            self._handle(line)
+            self._handle_safely(line)
         self._screen.hint("See you next time.")
 
     def _show_privacy_notice_once(self) -> None:
@@ -83,6 +86,15 @@ class App:
         self._screen.message(PRIVACY_NOTICE)
         self._settings.has_seen_repo_privacy_notice = True
         self._save_settings()
+
+    def _handle_safely(self, line: str) -> None:
+        """Keep the session open if there's a bug in StepInto."""
+        try:
+            self._handle(line)
+        except Exception as error:
+            self._log.record_crash(error)
+            self._screen.error("Something broke inside StepInto. You can carry on.")
+            self._screen.hint(f"Details are in {self._log.path}")
 
     def _handle(self, line: str) -> None:
         if line.startswith("/"):

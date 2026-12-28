@@ -71,7 +71,7 @@ A walk goes through every branch from top to bottom, because StepInto never runs
 | `/help` | List the commands |
 | `/exit` | Leave |
 
-Ctrl-C stops an answer or leaves a walk. For a version without colours or symbols, run `stepinto --plain`.
+While you wait, a small animation shows what StepInto is doing and for how long. Ctrl-C stops an answer or leaves a walk. For a version without colours or symbols, run `stepinto --plain`.
 
 ## Your data
 
@@ -83,7 +83,8 @@ Ctrl-C stops an answer or leaves a walk. For a version without colours or symbol
 
 ## Limits
 
-- Gemini's free tier allowed 15 requests a minute when we checked in December 2026. A question usually takes about 6, so after two or three quick questions StepInto waits up to a minute and tells you.
+- Gemini's free tier allowed 15 requests a minute when we checked in December 2026. A question usually takes about 6, so after two or three quick questions StepInto waits up to a minute and shows a countdown.
+- If Gemini is busy, slow or unreachable, StepInto tries up to 3 times. It gives up on one question after 3 minutes, and on one Walk explanation after 30 seconds.
 - One question can use at most 15 tool calls. After that, StepInto answers with what it has found.
 - Walk only follows Python, and skips folders such as `tests` and `docs`. Some calls can't be worked out by reading, and it tells you which.
 - Each guess in a walk uses one request. If the limit runs out, you can keep walking without explanations.

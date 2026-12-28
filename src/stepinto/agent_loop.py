@@ -1,28 +1,23 @@
 """The agent loop: ask the model, run the tools it wants, and repeat."""
 
-import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
 from stepinto.mode import Mode
 from stepinto.models.base import (
     ChatModel,
-    LimitReachedError,
     Message,
     Reply,
     Role,
     Step,
     ToolResult,
 )
-from stepinto.models.request import Request, send, text_of
+from stepinto.models.request import Request, RequestSender, TimeLimits, text_of
+from stepinto.progress import ShowProgress
 from stepinto.run_log import RunLog
 from stepinto.tool import Tool
 from stepinto.toolbox import Toolbox
 
-TIME_LIMIT_SECONDS = 60
-
-# Free limits reset every minute. A longer wait means a daily limit was reached.
-LONGEST_WAIT_SECONDS = 60
-MAX_WAITS = 3
+LIMITS = TimeLimits(request_seconds=45, total_seconds=180)
 
 MAX_FINAL_TRIES = 3
 NO_CALLS_LEFT = "Not run. You have no tool calls left, so answer in plain text."
@@ -42,12 +37,10 @@ class AgentLoop:
         model: ChatModel,
         mode: Mode,
         log: RunLog,
-        show_progress: Callable[[str], None],
+        show_progress: ShowProgress,
     ) -> None:
-        self._model = model
         self._mode = mode
-        self._log = log
-        self._show_progress = show_progress
+        self._sender = RequestSender(model, log, show_progress, LIMITS)
         self._toolbox = Toolbox(mode.tools, log, show_progress)
 
     def run(self, steps: list[Step]) -> str:
@@ -75,20 +68,4 @@ class AgentLoop:
         return text_of(reply)
 
     def _ask_model(self, steps: Sequence[Step], tools: Sequence[Tool]) -> Reply:
-        """Send one request, waiting first if a free limit was reached."""
-        for _ in range(MAX_WAITS):
-            try:
-                return self._send(steps, tools)
-            except LimitReachedError as error:
-                seconds = error.retry_after_seconds
-                if seconds is None or seconds > LONGEST_WAIT_SECONDS:
-                    raise
-                self._log.record("wait", seconds=seconds)
-                self._show_progress(f"Free limit reached, waiting {seconds} seconds")
-                time.sleep(seconds)
-                self._show_progress("Thinking")
-        return self._send(steps, tools)
-
-    def _send(self, steps: Sequence[Step], tools: Sequence[Tool]) -> Reply:
-        request = Request(steps, self._mode.instructions, tools)
-        return send(request, self._model, self._log, TIME_LIMIT_SECONDS)
+        return self._sender.send(Request(steps, self._mode.instructions, tools))

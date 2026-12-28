@@ -1,6 +1,7 @@
 """Connect to Google's Gemini models."""
 
 from collections.abc import Iterator, Sequence
+from math import ceil
 from typing import Any
 
 from google import genai
@@ -12,6 +13,7 @@ from stepinto.models.base import (
     Reply,
     Role,
     Step,
+    TemporaryError,
     Thought,
     ToolCall,
     ToolResult,
@@ -24,13 +26,11 @@ DEFAULT_MODEL = MODELS[0]
 MESSAGE_TYPES = {Role.USER: "user_input", Role.MODEL: "model_output"}
 PARAMETER_TYPES = {str: "string", int: "integer"}
 
-# One retry covers a brief hiccup without leaving the user waiting. Limits (429) are
-# left out, because the library would wait for up to a minute without saying so.
-HTTP_OPTIONS = {
-    "timeout": 60_000,
-    "retry_options": {"attempts": 2, "http_status_codes": [408, 500, 502, 503, 504]},
-}
+# The library would retry without telling the user, so RequestSender does it instead.
+HTTP_OPTIONS = {"timeout": 60_000, "retry_options": {"attempts": 1}}
+
 LIMIT_REACHED = 429
+REQUEST_TIMEOUT = 408
 
 
 class GeminiModel:
@@ -53,12 +53,8 @@ class GeminiModel:
                 store=False,  # Don't keep the conversation on Google's servers.
             )
         except Exception as error:
-            # The library has no public base class for its errors, so sort them
-            # by status code. The original stays attached for debugging.
-            if getattr(error, "status_code", None) == LIMIT_REACHED:
-                wait = _seconds_to_wait(error)
-                raise LimitReachedError(explain(error), wait) from error
-            raise ModelError(explain(error)) from error
+            # The original stays attached for debugging.
+            raise to_model_error(error) from error
         usage = interaction.usage
         return Reply(
             steps=tuple(_from_gemini(interaction.steps or [])),
@@ -67,23 +63,53 @@ class GeminiModel:
         )
 
 
-def explain(error: Exception) -> str:
-    """Turn a library error into advice the user can act on."""
+def to_model_error(error: Exception) -> ModelError:
+    """Turn a library error into advice, and say if another try may help."""
     status = getattr(error, "status_code", None)
+    # The library keeps its error classes private, so recognise them by name.
+    kinds = {kind.__name__ for kind in type(error).__mro__}
     if status in (401, 403) or "API_KEY_INVALID" in str(error):
-        return "Gemini didn't accept your API key. Check it and start StepInto again."
-    if status == 404:
-        return "That model isn't available. Pick another one with /model."
-    if status == LIMIT_REACHED:
-        return (
-            "Gemini's free limit is used up for now. "
-            "Try again later, or switch with /model."
+        return ModelError(
+            "Gemini didn't accept your API key. Check it and start StepInto again."
         )
+    if status == 404:
+        return ModelError("That model isn't available. Pick another one with /model.")
+    if status == LIMIT_REACHED:
+        seconds = _seconds_to_wait(error)
+        return LimitReachedError(
+            f"This model's free limit is used up. Try again {_when(seconds)}, "
+            "or switch with /model.",
+            seconds,
+        )
+    if "APITimeoutError" in kinds or status == REQUEST_TIMEOUT:
+        return TemporaryError(
+            "Gemini took too long to answer. Try again, or switch with /model."
+        )
+    if "APIConnectionError" in kinds:
+        return TemporaryError(
+            "Couldn't reach Gemini. Check your internet connection and try again."
+        )
+    if "APIResponseValidationError" in kinds:
+        return TemporaryError("Gemini sent a reply StepInto couldn't read. Try again.")
     if status is not None and status >= 500:
-        return "Gemini is busy. Try again, or switch with /model."
+        return TemporaryError("Gemini is busy. Try again, or switch with /model.")
     if status is not None:
-        return f"Gemini couldn't handle that request (error {status})."
-    return "Couldn't reach Gemini. Check your internet connection and try again."
+        return ModelError(f"Gemini couldn't handle that request (error {status}).")
+    return ModelError(
+        f"Something unexpected went wrong while asking Gemini ({type(error).__name__})."
+    )
+
+
+def _when(seconds: int | None) -> str:
+    """Say roughly when a limit resets. Daily limits can take many hours."""
+    if seconds is None:
+        return "later"
+    if seconds < 90:
+        return f"in {seconds} seconds"
+    minutes = ceil(seconds / 60)
+    if minutes < 90:
+        return f"in about {minutes} minutes"
+    return f"in about {ceil(minutes / 60)} hours"
 
 
 def _seconds_to_wait(error: Exception) -> int | None:

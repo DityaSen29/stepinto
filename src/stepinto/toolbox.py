@@ -1,9 +1,10 @@
 """Run the tools the model asks for, within limits."""
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
 from stepinto.models.base import ToolCall, ToolResult
+from stepinto.progress import ShowProgress
 from stepinto.run_log import RunLog
 from stepinto.tool import Tool, ToolError
 
@@ -15,7 +16,7 @@ class Toolbox:
     """The tools for one question, with a limit on how often they're used."""
 
     def __init__(
-        self, tools: Sequence[Tool], log: RunLog, show_progress: Callable[[str], None]
+        self, tools: Sequence[Tool], log: RunLog, show_progress: ShowProgress
     ) -> None:
         self._tools = {tool.name: tool for tool in tools}
         self._log = log

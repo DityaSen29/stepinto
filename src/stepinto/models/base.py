@@ -69,6 +69,10 @@ class ModelError(Exception):
     """The model couldn't answer. The message is written for the user."""
 
 
+class TemporaryError(ModelError):
+    """Something that may well work on another try."""
+
+
 class LimitReachedError(ModelError):
     """The user's free limit is used up, perhaps only for a moment."""
 

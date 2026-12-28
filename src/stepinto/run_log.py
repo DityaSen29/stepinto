@@ -1,6 +1,7 @@
 """Keep a private record of what StepInto did, to help find problems."""
 
 import json
+import traceback
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -28,3 +29,12 @@ class RunLog:
                 file.write(line + "\n")
         except OSError:
             pass  # A full disk shouldn't stop the user from getting an answer.
+
+    def record_crash(self, error: Exception) -> None:
+        """Note where our own code broke, but not the message, which may be private."""
+        place = traceback.extract_tb(error.__traceback__)[-1]
+        self.record(
+            "crash",
+            kind=type(error).__name__,
+            place=f"{Path(place.filename).name}:{place.lineno}",
+        )

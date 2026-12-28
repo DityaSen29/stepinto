@@ -1,13 +1,12 @@
 import json
 
 import pytest
-from fakes import FakeModel, calls, says
+from fakes import FakeModel, calls, ignore_progress, says
 
 from stepinto import agent_loop, toolbox
 from stepinto.conversation import Conversation
 from stepinto.explore import explore_mode
 from stepinto.models.base import (
-    LimitReachedError,
     Message,
     ModelError,
     Reply,
@@ -36,7 +35,7 @@ def start(write_repo, tmp_path_factory):
 
 
 def ask(chat, question):
-    return chat.ask(question, lambda activity: None)
+    return chat.ask(question, ignore_progress)
 
 
 def read(id="1", **arguments):
@@ -81,12 +80,6 @@ def test_failed_question_is_not_remembered(start):
 def test_empty_answer_is_an_error(start):
     with pytest.raises(ModelError, match="empty"):
         ask(start(says(" ")), "one")
-
-
-def test_slow_model_gives_a_clear_error(start, monkeypatch):
-    monkeypatch.setattr(agent_loop, "TIME_LIMIT_SECONDS", 0)
-    with pytest.raises(ModelError, match="too long"):
-        ask(start(says("late")), "one")
 
 
 # Using tools
@@ -173,33 +166,6 @@ def test_long_results_are_cut(start, monkeypatch):
     chat = start(calls(read()), says("ok"))
     ask(chat, "one")
     assert results_sent(chat)[0].text.endswith("Ask for a smaller part.)")
-
-
-# Free limits
-
-
-def test_waits_for_the_limit_and_says_so(start, monkeypatch):
-    waits = []
-    monkeypatch.setattr(agent_loop.time, "sleep", waits.append)
-    chat = start(LimitReachedError("used up", 44), says("ok"))
-    activities = []
-    assert chat.ask("one", activities.append) == "ok"
-    assert waits == [44]
-    assert activities == ["Free limit reached, waiting 44 seconds", "Thinking"]
-
-
-@pytest.mark.parametrize("seconds", [None, 3600])
-def test_does_not_wait_for_a_daily_limit(start, seconds):
-    with pytest.raises(ModelError, match="used up"):
-        ask(start(LimitReachedError("used up", seconds)), "one")
-
-
-def test_does_not_wait_forever(start, monkeypatch):
-    monkeypatch.setattr(agent_loop.time, "sleep", lambda seconds: None)
-    chat = start(*[LimitReachedError("used up", 1)] * 10)
-    with pytest.raises(ModelError, match="used up"):
-        ask(chat, "one")
-    assert len(chat.model.requests) == 4
 
 
 # Checking references

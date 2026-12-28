@@ -70,9 +70,13 @@ def ask(model: GeminiModel, files: RepoFiles, question: str, log: RunLog) -> str
     """Ask in a new conversation, so earlier questions can't help."""
     chat = Conversation(model, explore_mode(files), ReferenceChecker(files), log)
     try:
-        return chat.ask(question, lambda activity: None)
+        return chat.ask(question, show_nothing)
     except ModelError as error:
         return f"No answer: {error}"
+
+
+def show_nothing(activity: str, wait_seconds: int = 0) -> None:
+    """Three questions run at once, so their progress would only mix together."""
 
 
 def find_problems(answer: str, question: dict) -> list[str]:

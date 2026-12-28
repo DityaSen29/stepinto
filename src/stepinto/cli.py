@@ -49,6 +49,7 @@ def main(arguments: list[str] | None = None) -> int:
         walker=Walker(screen, keyboard, files, log),
         connect=lambda name: GeminiModel(api_key, name),
         model_name=model_name,
+        log=log,
     )
     app.run(str(summarize(files)))
     return 0

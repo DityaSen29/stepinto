@@ -137,7 +137,7 @@ def test_explanations_return_after_a_short_limit(play):
 
 
 def test_ctrl_c_skips_one_explanation(play, monkeypatch):
-    def stop(self, caller, step):
+    def stop(self, caller, step, show_progress):
         raise KeyboardInterrupt
 
     monkeypatch.setattr(Explainer, "explain", stop)

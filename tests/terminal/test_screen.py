@@ -86,11 +86,20 @@ def test_plain_output_lists_each_activity():
     assert output(screen).strip() == "Reading notes.py"
 
 
+def test_plain_output_says_how_long_a_wait_is():
+    screen = make_screen(plain=True)
+    with screen.working() as show_progress:
+        show_progress("Trying again", wait_seconds=9)
+    assert output(screen).strip() == "Trying again in 9 seconds"
+
+
 def test_status_line_updates_in_a_terminal():
     screen = make_screen()
     with screen.working() as show_progress:
         show_progress("Reading notes.py")
-    assert "Reading notes.py  (Ctrl-C to stop)" in output(screen)
+    assert "Thinking" in output(screen)
+    assert "Reading notes.py" in output(screen)
+    assert "0s · Ctrl-C to stop" in output(screen)
 
 
 def test_path_goes_one_level_deeper_for_each_function():

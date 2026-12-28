@@ -37,3 +37,7 @@ class FakeKeyboard:
         if isinstance(item, BaseException):
             raise item
         return item
+
+
+def ignore_progress(activity, wait_seconds=0):
+    """For tests that don't care what is shown while waiting."""

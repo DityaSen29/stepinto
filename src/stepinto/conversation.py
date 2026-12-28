@@ -1,10 +1,9 @@
 """Remember a chat, and make sure its answers point to real code."""
 
-from collections.abc import Callable
-
 from stepinto.agent_loop import AgentLoop
 from stepinto.mode import Mode
 from stepinto.models.base import ChatModel, Message, ModelError, Role, Step
+from stepinto.progress import ShowProgress
 from stepinto.references import CheckedAnswer, ReferenceChecker
 from stepinto.run_log import RunLog
 
@@ -29,7 +28,7 @@ class Conversation:
     def messages(self) -> tuple[Message, ...]:
         return tuple(self._messages)
 
-    def ask(self, question: str, show_progress: Callable[[str], None]) -> str:
+    def ask(self, question: str, show_progress: ShowProgress) -> str:
         """Return an answer whose references are real, or raise ModelError."""
         self._log.record("question", text=question)
         asked = [*self._messages, Message(Role.USER, question)]

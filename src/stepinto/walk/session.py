@@ -87,8 +87,8 @@ class WalkSession:
         if self._explainer is None:
             return
         try:
-            with self._screen.working():
-                explanation = self._explainer.explain(caller, step)
+            with self._screen.working() as show_progress:
+                explanation = self._explainer.explain(caller, step, show_progress)
         except KeyboardInterrupt:
             self._screen.hint("Explanation skipped.")
         except LimitReachedError as error:
