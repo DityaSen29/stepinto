@@ -16,6 +16,8 @@ def load_answers() -> dict:
 def fetch(name: str, url: str, commit: str) -> Path:
     """Download one commit, unless it's already here."""
     folder = REPOS_FOLDER / name
+    if (folder / ".git").exists() and _git(folder, "rev-parse", "HEAD") == commit:
+        return folder
     if not folder.exists():
         folder.mkdir(parents=True)
         _git(folder, "init", "--quiet")
@@ -25,5 +27,7 @@ def fetch(name: str, url: str, commit: str) -> Path:
     return folder
 
 
-def _git(folder: Path, *arguments: str) -> None:
-    subprocess.run(["git", "-C", str(folder), *arguments], check=True)
+def _git(folder: Path, *arguments: str) -> str:
+    command = ["git", "-C", str(folder), *arguments]
+    run = subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True)
+    return run.stdout.strip()
